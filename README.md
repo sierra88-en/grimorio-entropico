@@ -39,8 +39,8 @@ Diseñado, desarrollado y mantenido por **[E. Sierra Ruiz (@sierra88-en)](https:
 ### 📜 5. Bitácora del Oráculo, Auditoría y Laboratorio $\chi^2$
 * **Bitácora del Oráculo:** Historial local persistente (hasta 50 decisiones) con filtros por herramienta, pregunta, marca temporal y huella hexadecimal.
 * **Laboratorio Chi-Cuadrado ($\chi^2$) In-App:** Ejecuta **600.000 tiradas en vivo** en lotes no bloqueantes sobre `d6`, `d20`, `Ruleta de 7 opciones` o `Moneda` para calcular frecuencias observadas vs. esperadas, estadístico $\chi^2$, grados de libertad ($df$) y $p$-valor.
-* **Audio Procedural y Háptica Física:** Síntesis sonora sin archivos externos (Web Audio API) + vibración física multiplataforma (`navigator.vibrate` / Capacitor `Haptics`).
-* **PWA Offline-First & Android Ready:** Configurado con `vite-plugin-pwa` (Workbox), rutas relativas (`base: './'`), manifiesto `manifest.webmanifest`, política de privacidad (`public/privacy.html`) y cumplimiento estricto de políticas de Google Play Store.
+* **Audio Procedural y Háptica Física:** Síntesis sonora sin archivos externos (Web Audio API) + vibración web (`navigator.vibrate`). La configuración de Capacitor es preliminar; aún no se incluye el proyecto nativo Android.
+* **PWA:** Configurada con `vite-plugin-pwa` (Workbox), rutas relativas (`base: './'`), manifiesto `manifest.webmanifest` y política de privacidad (`public/privacy.html`). La compatibilidad y políticas de Google Play deben validarse antes de publicar.
 
 ---
 
@@ -107,47 +107,51 @@ npx tsx scripts/verify-entropy-bias.ts
 
 ---
 
-## 🚀 Instalación y Despliegue para Desarrollo
+## Instalación, ejecución y build reproducible
 
-### Prerrequisitos
-* **Node.js** v18 o superior
-* **npm** (incluido con Node.js)
-* *(Opcional para Android)* Android Studio + Java JDK 17+
+### Requisitos
 
-### 1. Desarrollo Web Local
+- Git.
+- Node.js **22.12 o superior** (o 20.19 o superior) y npm. Vite 8 no admite Node 18.
+- No se requieren claves API ni variables de entorno para arrancar la aplicación. El archivo `.env.example` se conserva como referencia y no contiene secretos.
+
+### Descargar e iniciar
+
 ```bash
-# 1. Clonar el repositorio
 git clone https://github.com/sierra88-en/grimorio-entropico.git
 cd grimorio-entropico
-
-# 2. Instalar dependencias
-npm install
-
-# 3. Iniciar servidor de desarrollo (http://localhost:3000)
+npm ci
 npm run dev
-
-# 4. Verificar tipos TypeScript
-npm run lint
-
-# 5. Compilar paquete de producción (genera ./dist listo para PWA y WebView)
-npm run build
 ```
 
-### 2. Empaquetado Nativo en Android (Capacitor)
+Abre <http://localhost:3000>. Para detener el servidor, pulsa `Ctrl+C`. En la terminal, `npm run lint` comprueba los tipos de TypeScript y `npm run build` genera la versión de producción en `dist/`.
+
+El proyecto conserva `bun.lock` histórico, incompatible con Bun actual. Para ofrecer una instalación estable con npm se incluye `package-lock.json`; `.npmrc` registra `legacy-peer-deps=true`, necesario por una incompatibilidad declarada entre el peer opcional de esbuild exigido por Vite 8 y la versión de esbuild fijada en `package.json`. No uses `npm install` para despliegues limpios: usa `npm ci` y no elimines ni regeneres el lockfile inadvertidamente.
+
+### Verificar el build y preparar un paquete web
+
 ```bash
-# Compilar web assets con rutas relativas (base: './')
+npm ci
+npm run lint
 npm run build
-
-# Añadir plataforma Android (solo la primera vez)
-npx cap add android
-
-# Configurar iconos adaptativos y recursos mipmap (opcional, requiere ImageMagick)
-bash scripts/setup-android-icons.sh
-
-# Sincronizar build con el proyecto nativo y abrir Android Studio
-npx cap sync android
-npx cap open android
+npm run preview
 ```
+
+`npm run preview` permite probar localmente el contenido compilado (Vite mostrará la URL). El artefacto publicable está en `dist/`; para una copia comprimida reproducible desde Bash:
+
+```bash
+tar -czf grimorio-entropico-dist.tar.gz -C dist .
+```
+
+Para reproducir una release, parte de una revisión concreta (`git checkout <tag-o-commit>`), usa la versión de Node indicada, ejecuta `npm ci`, `npm run lint` y `npm run build`, y publica el contenido de `dist/` junto con el identificador del commit. El build no cambia la lógica del producto.
+
+### Estado de Android / Google Play
+
+Este repositorio **todavía no está listo para generar una APK/AAB nativa**: aunque existe `capacitor.config.json` y un script de iconos, no están declaradas las dependencias de Capacitor ni existe el directorio `android/`. El build actual entrega una aplicación web/PWA. Para Google Play habrá que preparar y probar el wrapper nativo, revisar permisos, política de privacidad y cumplimiento de Play, y firmar el AAB; no se deben seguir los comandos `npx cap add/sync/open` hasta que se configure esa plataforma de forma explícita. La publicación en Play Console requiere además cuenta de desarrollador y sus verificaciones correspondientes.
+
+### Variables de entorno
+
+No se encontraron referencias en el código de ejecución que requieran `GEMINI_API_KEY` o `APP_URL`; esos valores presentes anteriormente en `.env.example` eran marcadores de otra plantilla, no requisitos de esta app. La integración con RANDOM.ORG se intenta sin clave desde el cliente; el proxy `/api/random-org` está configurado por Vite para desarrollo local y no constituye por sí solo un proxy de producción. Si RANDOM.ORG no está disponible, la aplicación dispone del fallback CSPRNG descrito arriba.
 
 ---
 
